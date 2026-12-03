@@ -91,6 +91,9 @@
                         <strong>${mxn(p.precio)}</strong>
                         <span class="stock ${disp[0]}">${disp[1]}</span>
                     </div>
+                    ${p.stock > 0
+                        ? `<button type="button" class="btn-cart" data-add-cart="${p.id}" data-stock="${p.stock}" data-nombre="${esc(p.nombre)}">Agregar al carrito</button>`
+                        : '<button type="button" class="btn-cart" disabled>Sin existencias</button>'}
                 </div>
             </article>`;
     }

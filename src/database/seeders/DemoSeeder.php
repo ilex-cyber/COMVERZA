@@ -169,7 +169,7 @@ class DemoSeeder extends Seeder
                         'fecha' => $fecha,
                         'fecha_entrega' => $fecha->copy()->addDays(mt_rand(2, 7)),
                         'estado' => $estado,
-                        'metodo_pago' => $faker->randomElement(array_keys(Pedido::METODOS_PAGO)),
+                        'metodo_pago' => $faker->randomElement(['transferencia', 'tarjeta', 'efectivo', 'credito']),
                         'created_at' => $fecha, 'updated_at' => $fecha,
                     ]);
                     foreach ($productos->random(mt_rand(1, 4)) as $p) {

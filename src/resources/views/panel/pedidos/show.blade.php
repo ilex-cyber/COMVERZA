@@ -39,6 +39,10 @@
             <dt>Correo</dt><dd>{{ $pedido->cliente->email }}</dd>
             <dt>Entrega</dt><dd>{{ $pedido->fecha_entrega?->format('d/m/Y') ?? '—' }}</dd>
             <dt>Pago</dt><dd>{{ \App\Models\Pedido::METODOS_PAGO[$pedido->metodo_pago] }}</dd>
+            @if ($pedido->pago)
+                <dt>Transacción</dt><dd>{{ $pedido->pago->modo_texto }} · <code>{{ $pedido->pago->captura_id }}</code></dd>
+                <dt>Pagado</dt><dd>${{ number_format($pedido->pago->monto, 2) }} {{ $pedido->pago->moneda }} · {{ $pedido->pago->updated_at->format('d/m/Y H:i') }}</dd>
+            @endif
             <dt>Vendedor</dt><dd>{{ $pedido->usuario?->name ?? '—' }}</dd>
             <dt>Notas</dt><dd>{{ $pedido->notas ?: '—' }}</dd>
         </dl>

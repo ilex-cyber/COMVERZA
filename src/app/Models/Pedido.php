@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Pedido extends Model
 {
@@ -23,6 +24,7 @@ class Pedido extends Model
         'tarjeta' => 'Tarjeta',
         'efectivo' => 'Efectivo',
         'credito' => 'Crédito',
+        'paypal' => 'PayPal',
     ];
 
     public const IVA = 0.16;
@@ -53,6 +55,11 @@ class Pedido extends Model
     public function detalles(): HasMany
     {
         return $this->hasMany(PedidoDetalle::class);
+    }
+
+    public function pago(): HasOne
+    {
+        return $this->hasOne(Pago::class)->where('estado', 'completado');
     }
 
     public function getEstadoTextoAttribute(): string

@@ -43,7 +43,7 @@
     window.COMVERZA_API = '{{ url('/api/v1') }}';
     window.COMVERZA_CATALOGO = '{{ route('catalogo') }}';
 </script>
-<script src="{{ asset('js/landing-api.js') }}?v=3"></script>
+<script src="{{ asset('js/landing-api.js') }}?v=4"></script>
 <script>
 // Catálogo: consume GET /api/v1/productos (con filtros) y GET /api/v1/categorias
 document.addEventListener('DOMContentLoaded', () => {

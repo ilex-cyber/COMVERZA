@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Panel;
 use App\Http\Controllers\SiteController;
@@ -19,6 +20,15 @@ Route::get('/catalogo', [SiteController::class, 'catalogo'])->name('catalogo');
 Route::get('/contacto', [SiteController::class, 'contacto'])->name('contacto');
 Route::post('/contacto', [SiteController::class, 'enviarContacto'])
     ->middleware('throttle:5,1')->name('contacto.enviar');
+
+// Carrito y pago con PayPal (sandbox)
+Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
+Route::post('/checkout/orden', [CheckoutController::class, 'crearOrden'])
+    ->middleware('throttle:15,1')->name('checkout.orden');
+Route::post('/checkout/capturar', [CheckoutController::class, 'capturar'])
+    ->middleware('throttle:15,1')->name('checkout.capturar');
+Route::get('/checkout/gracias/{pedido}', [CheckoutController::class, 'gracias'])
+    ->middleware('signed')->name('checkout.gracias');
 
 /*
 |--------------------------------------------------------------------------

@@ -1,0 +1,128 @@
+/* ==========================================================
+   COMVERZA · Carrito y checkout con PayPal
+   Paleta: navy #06112f · azul #1677ff · amarillo #ffd533
+========================================================== */
+
+/* ---------- Ícono del carrito en la barra ---------- */
+.cart-link { position: relative; display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: #cbd8ec; border: 1px solid rgba(255,255,255,.14); transition: .2s; }
+.cart-link:hover, .cart-link.active { color: #ffd533; border-color: #ffd533; }
+.cart-count { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: #ffd533; color: #06112f; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.cart-count[hidden] { display: none; }
+
+/* ---------- Botón «Agregar» en las tarjetas ---------- */
+.btn-cart { margin-top: 12px; width: 100%; padding: 11px 14px; border-radius: 12px; border: 0; background: #06112f; color: #fff; font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; transition: background .2s, transform .2s; }
+.btn-cart:hover { background: #1677ff; }
+.btn-cart.added { background: #0a8a50; transform: scale(.97); }
+.btn-cart:disabled { background: #eef2f8; color: #8a9bb8; cursor: not-allowed; }
+
+.cart-toast { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 140%); z-index: 1000; max-width: calc(100vw - 32px); background: #06112f; color: #fff; padding: 14px 20px; border-radius: 14px; box-shadow: 0 20px 50px rgba(6,17,47,.35); font-size: 14px; transition: transform .35s ease; }
+.cart-toast.show { transform: translate(-50%, 0); }
+.cart-toast a { color: #ffd533; font-weight: 700; margin-left: 8px; }
+
+/* ---------- Página de checkout ---------- */
+.checkout-section { padding: 40px 0 90px; background: #f5f8fd; }
+.checkout-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: 26px; align-items: start; }
+.co-card { background: #fff; border: 1px solid #e4ebf6; border-radius: 22px; padding: 26px; }
+.co-card + .co-card { margin-top: 22px; }
+.co-card h2 { font-size: 20px; color: #0b1f4a; margin-bottom: 4px; }
+.co-card > p.co-sub { color: #6a7d9e; font-size: 14px; margin-bottom: 18px; }
+.co-step { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #06112f; color: #ffd533; font-size: 13px; font-weight: 800; margin-right: 8px; vertical-align: 2px; }
+
+.co-items { list-style: none; margin: 0; padding: 0; }
+.co-item { display: grid; grid-template-columns: 64px 1fr auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px dashed #e4ebf6; }
+.co-item:last-child { border-bottom: 0; }
+.co-item img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: #0a1c47; }
+.co-item strong { display: block; color: #0b1f4a; font-size: 15px; line-height: 1.3; }
+.co-item small { color: #8a9bb8; font-size: 12px; }
+.co-item .co-price { text-align: right; font-weight: 800; color: #0b1f4a; white-space: nowrap; }
+.co-qty { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; }
+.co-qty button { width: 28px; height: 28px; border-radius: 8px; border: 1px solid #dbe4f3; background: #fff; color: #0b1f4a; font-weight: 800; cursor: pointer; }
+.co-qty button:hover { border-color: #1677ff; color: #1677ff; }
+.co-qty input { width: 48px; height: 28px; text-align: center; border: 1px solid #dbe4f3; border-radius: 8px; font: inherit; font-weight: 700; }
+.co-remove { margin-left: 10px; background: none; border: 0; color: #c8322a; font-size: 12px; font-weight: 700; cursor: pointer; }
+.co-item-error { display: block; color: #c8322a; font-size: 12px; font-weight: 700; margin-top: 4px; }
+
+.co-empty { text-align: center; padding: 40px 10px; color: #5d7194; }
+.co-empty strong { display: block; font-size: 18px; color: #0b1f4a; margin-bottom: 6px; }
+.co-empty .btn { margin-top: 18px; }
+
+.co-form { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.co-field { display: flex; flex-direction: column; gap: 6px; }
+.co-field.full { grid-column: 1 / -1; }
+.co-field label { font-size: 13px; font-weight: 700; color: #0b1f4a; }
+.co-field label small { font-weight: 500; color: #8a9bb8; }
+.co-field input { padding: 12px 14px; border: 1px solid #dbe4f3; border-radius: 12px; font: inherit; color: #0b1f4a; outline: none; transition: border-color .2s, box-shadow .2s; }
+.co-field input:focus { border-color: #1677ff; box-shadow: 0 0 0 4px rgba(22,119,255,.12); }
+.co-field input.invalid { border-color: #d92d20; }
+.co-field .co-error { color: #d92d20; font-size: 12px; font-weight: 600; min-height: 0; }
+
+.co-summary { position: sticky; top: 100px; }
+.co-totals { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin: 6px 0 18px; color: #5d7194; }
+.co-totals dd { margin: 0; text-align: right; color: #0b1f4a; font-weight: 700; }
+.co-totals .co-total { padding-top: 12px; border-top: 1px solid #e4ebf6; font-size: 20px; font-weight: 800; color: #0b1f4a; }
+.co-totals dd.co-total { color: #1677ff; }
+
+.co-alert { border-radius: 14px; padding: 12px 14px; font-size: 13px; line-height: 1.5; margin-bottom: 16px; }
+.co-alert b { display: block; margin-bottom: 2px; }
+.co-alert--info { background: #eef5ff; color: #1b4f9c; border: 1px solid #cfe2ff; }
+.co-alert--warn { background: #fff7d6; color: #7a5800; border: 1px solid #ffe58a; }
+.co-alert--error { background: #fff0ef; color: #b42318; border: 1px solid #ffd2cf; }
+.co-alert code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+
+#paypalBotones { min-height: 50px; }
+.co-lock { display: flex; gap: 8px; align-items: center; justify-content: center; color: #8a9bb8; font-size: 12px; margin-top: 12px; }
+
+/* Botón propio del modo simulación (mismos colores que el botón oficial) */
+.pp-sim-btn { width: 100%; height: 50px; border: 0; border-radius: 26px; background: #ffc439; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; font: 700 17px/1 Verdana, Arial, sans-serif; transition: filter .2s; }
+.pp-sim-btn:hover { filter: brightness(.95); }
+.pp-sim-btn:disabled { opacity: .55; cursor: not-allowed; }
+.pp-sim-btn .pp-1 { color: #003087; font-style: italic; font-weight: 800; }
+.pp-sim-btn .pp-2 { color: #009cde; font-style: italic; font-weight: 800; }
+.pp-sim-btn .pp-txt { color: #2c2e2f; font-weight: 400; font-size: 15px; }
+
+/* Ventana de aprobación simulada */
+.pp-modal { position: fixed; inset: 0; z-index: 1100; background: rgba(6,17,47,.6); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; }
+.pp-modal[hidden] { display: none; }
+.pp-window { width: 100%; max-width: 420px; background: #fff; border-radius: 16px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.35); font-family: Arial, Helvetica, sans-serif; }
+.pp-head { background: #f5f7fa; padding: 16px 22px; border-bottom: 1px solid #e6e9ee; display: flex; justify-content: space-between; align-items: center; }
+.pp-logo { font-size: 24px; font-style: italic; font-weight: 800; }
+.pp-logo .pp-1 { color: #003087; } .pp-logo .pp-2 { color: #009cde; }
+.pp-badge { font-size: 11px; font-weight: 700; background: #ffe58a; color: #7a5800; padding: 4px 8px; border-radius: 6px; }
+.pp-body { padding: 22px; color: #2c2e2f; }
+.pp-body h3 { font-size: 18px; margin-bottom: 4px; }
+.pp-body p { color: #6c7378; font-size: 14px; }
+.pp-account { display: flex; gap: 12px; align-items: center; margin: 18px 0; padding: 12px; border: 1px solid #e6e9ee; border-radius: 10px; }
+.pp-avatar { width: 38px; height: 38px; border-radius: 50%; background: #003087; color: #fff; display: grid; place-items: center; font-weight: 700; }
+.pp-account small { display: block; color: #6c7378; font-size: 12px; }
+.pp-amount { display: flex; justify-content: space-between; font-size: 15px; padding: 12px 0; border-top: 1px solid #e6e9ee; border-bottom: 1px solid #e6e9ee; }
+.pp-amount b { font-size: 18px; }
+.pp-actions { display: grid; gap: 10px; margin-top: 18px; }
+.pp-pay { height: 46px; border: 0; border-radius: 24px; background: #0070ba; color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+.pp-pay:hover { background: #005ea6; }
+.pp-pay:disabled { opacity: .6; cursor: wait; }
+.pp-cancel { height: 40px; border: 0; background: none; color: #0070ba; font-weight: 700; cursor: pointer; }
+
+/* ---------- Página de pago exitoso ---------- */
+.thanks-card { max-width: 760px; margin: 0 auto; }
+.thanks-head { text-align: center; padding: 10px 0 20px; }
+.thanks-check { width: 74px; height: 74px; border-radius: 50%; background: #e7f8ef; color: #0a8a50; display: grid; place-items: center; margin: 0 auto 14px; font-size: 38px; font-weight: 800; }
+.thanks-head h2 { font-size: 28px; color: #0b1f4a; }
+.thanks-head p { color: #5d7194; margin-top: 6px; }
+.thanks-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0; }
+.thanks-meta div { background: #f5f8fd; border-radius: 14px; padding: 12px 14px; }
+.thanks-meta span { display: block; font-size: 12px; color: #8a9bb8; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.thanks-meta strong { color: #0b1f4a; font-size: 15px; word-break: break-all; }
+.thanks-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+.btn-dark { background: #06112f; color: #fff; }
+
+@media (max-width: 900px) {
+    .checkout-grid { grid-template-columns: 1fr; }
+    .co-summary { position: static; }
+}
+@media (max-width: 560px) {
+    .co-form { grid-template-columns: 1fr; }
+    .co-card { padding: 20px 16px; }
+    .co-item { grid-template-columns: 52px 1fr; }
+    .co-item img { width: 52px; height: 52px; }
+    .co-item .co-price { grid-column: 2; text-align: left; }
+}

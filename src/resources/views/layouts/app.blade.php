@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="{{ asset('css/sections.css') }}">
     <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('css/checkout.css') }}?v=1">
     @yield('styles')
 </head>
 
@@ -42,6 +43,10 @@
             </nav>
 
             <div class="nav-actions">
+                <a href="{{ route('checkout') }}" class="cart-link {{ request()->routeIs('checkout') ? 'active' : '' }}" aria-label="Carrito de compras">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></svg>
+                    <span class="cart-count" data-cart-count hidden>0</span>
+                </a>
                 @auth
                     <a href="{{ route('panel.dashboard') }}" class="login-link">Mi panel</a>
                 @else
@@ -89,6 +94,8 @@
         </div>
     </footer>
 
+    <script>window.COMVERZA_CHECKOUT = '{{ route('checkout') }}';</script>
+    <script src="{{ asset('js/carrito.js') }}?v=1"></script>
     @stack('scripts')
     <script src="{{ asset('js/comverza.js') }}?v=3"></script>
 </body>

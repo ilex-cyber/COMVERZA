@@ -20,6 +20,7 @@ El primer arranque instala dependencias, crea las tablas y carga datos de demost
 |---|---|
 | Sitio público | http://localhost:8082 |
 | Panel administrativo | http://localhost:8082/login |
+| Carrito y pago con PayPal | http://localhost:8082/checkout |
 | Bandeja de correos (Mailpit) | http://localhost:8025 |
 | API REST | http://localhost:8082/api/v1 |
 | MariaDB (cliente externo) | `localhost:63307` · usuario `comverza` / `comverza_password` |
@@ -40,7 +41,7 @@ docker exec comverza-laravel php artisan migrate:fresh --seed   # reiniciar la b
 ```
 
 ```bash
-docker exec comverza-laravel php artisan test                   # 19 pruebas automatizadas
+docker exec comverza-laravel php artisan test                   # 23 pruebas automatizadas
 ```
 
 ---
@@ -140,7 +141,40 @@ PDF (DomPDF): nota de pedido, inventario de productos y reporte ejecutivo de ven
 
 ---
 
-## 8. API REST (3 procesos sin validación)
+## 8. Pagos en línea con PayPal (sandbox)
+
+El visitante agrega productos al carrito desde el catálogo o la landing (botón **Agregar al carrito**, contador en la barra) y paga en **http://localhost:8082/checkout**.
+
+1. **Carrito** guardado en el navegador; el checkout muestra precios y existencias reales desde la API.
+2. **Datos del comprador** (nombre, correo, teléfono de 10 dígitos), validados en el navegador y en el servidor.
+3. **Pago con PayPal** (API REST v2 · Orders): el servidor crea la orden con los precios de la base de datos (nunca los del navegador), el comprador la aprueba y el servidor la **captura** y verifica estado y monto. Solo entonces registra el pedido (`metodo_pago = paypal`, estado *En proceso*), descuenta el stock, envía el correo con el PDF y anota la operación en la bitácora.
+
+Cada intento queda en la tabla `pagos` (orden, captura, monto, modo y respuesta de PayPal). En el panel, el detalle del pedido muestra la transacción.
+
+### Modos
+
+| Modo | Cuándo | Qué pasa |
+|---|---|---|
+| **Simulación** | `PAYPAL_CLIENT_ID` vacío (por defecto) | Ventana que imita la aprobación de PayPal; no hay conexión externa ni cobro. |
+| **Sandbox** | `PAYPAL_MODE=sandbox` + credenciales | Botón oficial de PayPal contra `api-m.sandbox.paypal.com` con cuentas de prueba. |
+
+Para activar el sandbox real:
+
+1. En https://developer.paypal.com → **Apps & Credentials** → pestaña **Sandbox** → *Create App*.
+2. Copia el **Client ID** y el **Secret** en `src/.env`:
+   ```
+   PAYPAL_MODE=sandbox
+   PAYPAL_CLIENT_ID=...
+   PAYPAL_CLIENT_SECRET=...
+   ```
+3. `docker exec comverza-laravel php artisan config:clear`
+4. Paga con la cuenta **Personal** de *Testing Tools → Sandbox Accounts*.
+
+Pruebas: `tests/Feature/CheckoutPayPalTest.php` (simulación, validaciones, sandbox con respuestas de PayPal simuladas y monto alterado).
+
+---
+
+## 9. API REST (3 procesos sin validación)
 
 Base: `http://localhost:8082/api/v1` · sin autenticación ni validación · respuestas JSON.
 

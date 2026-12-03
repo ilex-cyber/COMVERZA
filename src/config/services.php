@@ -28,6 +28,19 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+    | PayPal (API REST v2 · Orders). Con PAYPAL_MODE=sandbox los pagos usan
+    | cuentas de prueba de developer.paypal.com y no mueven dinero real.
+    | Si PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET están vacíos, el checkout
+    | funciona en «modo simulación» sin conectarse a PayPal.
+    */
+    'paypal' => [
+        'mode' => env('PAYPAL_MODE', 'sandbox'),
+        'client_id' => env('PAYPAL_CLIENT_ID'),
+        'secret' => env('PAYPAL_CLIENT_SECRET'),
+        'currency' => env('PAYPAL_CURRENCY', 'MXN'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

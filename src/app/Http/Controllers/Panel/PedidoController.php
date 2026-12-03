@@ -67,7 +67,7 @@ class PedidoController extends Controller implements HasMiddleware
 
     public function show(Pedido $pedido)
     {
-        $pedido->load('cliente', 'usuario', 'detalles.producto');
+        $pedido->load('cliente', 'usuario', 'detalles.producto', 'pago');
 
         return view('panel.pedidos.show', compact('pedido'));
     }
