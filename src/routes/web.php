@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Auth\RegistroController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\CuentaController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Panel;
 use App\Http\Controllers\SiteController;
@@ -21,14 +23,19 @@ Route::get('/contacto', [SiteController::class, 'contacto'])->name('contacto');
 Route::post('/contacto', [SiteController::class, 'enviarContacto'])
     ->middleware('throttle:5,1')->name('contacto.enviar');
 
-// Carrito y pago con PayPal (sandbox)
-Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
-Route::post('/checkout/orden', [CheckoutController::class, 'crearOrden'])
-    ->middleware('throttle:15,1')->name('checkout.orden');
-Route::post('/checkout/capturar', [CheckoutController::class, 'capturar'])
-    ->middleware('throttle:15,1')->name('checkout.capturar');
-Route::get('/checkout/gracias/{pedido}', [CheckoutController::class, 'gracias'])
-    ->middleware('signed')->name('checkout.gracias');
+// Pago con PayPal (sandbox) y «Mi cuenta»: requieren iniciar sesión.
+// El carrito vive en el navegador, así que se conserva al iniciar sesión.
+Route::middleware(['auth', 'activo'])->group(function () {
+    Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
+    Route::post('/checkout/orden', [CheckoutController::class, 'crearOrden'])
+        ->middleware('throttle:15,1')->name('checkout.orden');
+    Route::post('/checkout/capturar', [CheckoutController::class, 'capturar'])
+        ->middleware('throttle:15,1')->name('checkout.capturar');
+
+    Route::get('/mi-cuenta', [CuentaController::class, 'index'])->name('cuenta');
+    Route::get('/mi-cuenta/compras/{pedido}', [CuentaController::class, 'pedido'])->name('cuenta.pedido');
+    Route::get('/mi-cuenta/compras/{pedido}/comprobante', [CuentaController::class, 'comprobante'])->name('cuenta.comprobante');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -38,6 +45,9 @@ Route::get('/checkout/gracias/{pedido}', [CheckoutController::class, 'gracias'])
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:6,1')->name('login.intento');
+
+    Route::get('/registro', [RegistroController::class, 'show'])->name('registro');
+    Route::post('/registro', [RegistroController::class, 'store'])->middleware('throttle:5,1')->name('registro.guardar');
 
     Route::get('/olvide-mi-contrasena', [PasswordController::class, 'solicitar'])->name('password.request');
     Route::post('/olvide-mi-contrasena', [PasswordController::class, 'enviarEnlace'])
@@ -53,7 +63,7 @@ Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->
 | Panel administrativo (RBAC)
 |--------------------------------------------------------------------------
 */
-Route::prefix('panel')->name('panel.')->middleware(['auth', 'activo'])->group(function () {
+Route::prefix('panel')->name('panel.')->middleware(['auth', 'activo', 'personal'])->group(function () {
 
     Route::get('/', [Panel\DashboardController::class, 'index'])
         ->middleware('permission:dashboard.ver')->name('dashboard');

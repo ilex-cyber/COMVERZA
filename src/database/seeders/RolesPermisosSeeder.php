@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\User;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -58,5 +59,8 @@ class RolesPermisosSeeder extends Seeder
             'categorias.ver', 'categorias.crear', 'categorias.editar',
             'proveedores.ver', 'pedidos.ver',
         ]);
+
+        // Compradores del sitio público: no entran al panel, solo a «Mi cuenta»
+        Role::firstOrCreate(['name' => User::ROL_CLIENTE])->syncPermissions([]);
     }
 }

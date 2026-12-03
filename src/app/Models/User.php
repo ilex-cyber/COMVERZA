@@ -15,6 +15,9 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable;
 
+    /** Rol de los compradores registrados en el sitio público. */
+    public const ROL_CLIENTE = 'Cliente';
+
     protected $fillable = [
         'name', 'email', 'password', 'telefono', 'puesto', 'avatar', 'activo', 'ultimo_acceso',
     ];
@@ -34,6 +37,27 @@ class User extends Authenticatable
     public function pedidos(): HasMany
     {
         return $this->hasMany(Pedido::class);
+    }
+
+    /** Compras en línea hechas por este usuario (rol Cliente). */
+    public function compras(): HasMany
+    {
+        return $this->hasMany(Pago::class)->where('estado', 'completado');
+    }
+
+    public function esCliente(): bool
+    {
+        return $this->hasRole(self::ROL_CLIENTE);
+    }
+
+    /** Página de inicio tras iniciar sesión según el tipo de cuenta. */
+    public function inicio(): string
+    {
+        if ($this->esCliente()) {
+            return route('cuenta');
+        }
+
+        return $this->can('dashboard.ver') ? route('panel.dashboard') : route('panel.perfil');
     }
 
     public function getAvatarUrlAttribute(): string

@@ -40,9 +40,7 @@ class LoginController extends Controller
         Auth::user()->forceFill(['ultimo_acceso' => now()])->saveQuietly();
         Bitacora::registrar('login', 'seguridad', 'Inicio de sesión');
 
-        $destino = Auth::user()->can('dashboard.ver') ? route('panel.dashboard') : route('panel.perfil');
-
-        return redirect()->intended($destino)->with('success', '¡Bienvenido de nuevo, '.Auth::user()->name.'!');
+        return redirect()->intended(Auth::user()->inicio())->with('success', '¡Bienvenido de nuevo, '.Auth::user()->name.'!');
     }
 
     public function logout(Request $request)

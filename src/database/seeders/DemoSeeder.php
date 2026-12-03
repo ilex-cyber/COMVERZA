@@ -30,6 +30,7 @@ class DemoSeeder extends Seeder
             ['Luis Hernández', 'ventas@comverza.com', 'Ejecutivo de Ventas', 'Vendedor'],
             ['Mariana López', 'ventas2@comverza.com', 'Ejecutiva de Ventas', 'Vendedor'],
             ['Jorge Ramírez', 'almacen@comverza.com', 'Jefe de Almacén', 'Almacenista'],
+            ['Cliente Demo', 'cliente@comverza.com', 'Cliente', 'Cliente'],
         ];
         $vendedores = [];
         foreach ($usuarios as [$nombre, $email, $puesto, $rol]) {

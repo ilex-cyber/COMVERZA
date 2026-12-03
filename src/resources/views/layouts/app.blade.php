@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="{{ asset('css/sections.css') }}">
     <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('css/checkout.css') }}?v=2">
+    <link rel="stylesheet" href="{{ asset('css/checkout.css') }}?v=3">
     @yield('styles')
 </head>
 
@@ -48,7 +48,11 @@
                     <span class="cart-count" data-cart-count hidden>0</span>
                 </a>
                 @auth
-                    <a href="{{ route('panel.dashboard') }}" class="login-link">Mi panel</a>
+                    @if (auth()->user()->esCliente())
+                        <a href="{{ route('cuenta') }}" class="login-link {{ request()->routeIs('cuenta*') ? 'active' : '' }}">Mi cuenta</a>
+                    @else
+                        <a href="{{ route('panel.dashboard') }}" class="login-link">Mi panel</a>
+                    @endif
                 @else
                     <a href="{{ route('login') }}" class="login-link">Iniciar sesión</a>
                 @endauth

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\SoloPersonal;
 use App\Http\Middleware\UsuarioActivo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,10 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'activo' => UsuarioActivo::class,
+            'personal' => SoloPersonal::class,
         ]);
 
         $middleware->redirectGuestsTo(fn () => route('login'));
-        $middleware->redirectUsersTo(fn () => route('panel.dashboard'));
+        $middleware->redirectUsersTo(fn (Request $request) => $request->user()?->inicio() ?? route('home'));
 
         // Permite que la API sea consumida desde Postman, Python, Java y el navegador.
         $middleware->api(prepend: [\Illuminate\Http\Middleware\HandleCors::class]);

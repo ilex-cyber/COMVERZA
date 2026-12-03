@@ -33,6 +33,7 @@ El primer arranque instala dependencias, crea las tablas y carga datos de demost
 | gerente@comverza.com | Gerente |
 | ventas@comverza.com | Vendedor |
 | almacen@comverza.com | Almacenista |
+| cliente@comverza.com | Cliente (compra en el sitio, sin acceso al panel) |
 
 Comandos útiles:
 
@@ -41,7 +42,7 @@ docker exec comverza-laravel php artisan migrate:fresh --seed   # reiniciar la b
 ```
 
 ```bash
-docker exec comverza-laravel php artisan test                   # 23 pruebas automatizadas
+docker exec comverza-laravel php artisan test                   # 27 pruebas (usan la base comverza_test)
 ```
 
 ---
@@ -146,10 +147,15 @@ PDF (DomPDF): nota de pedido, inventario de productos y reporte ejecutivo de ven
 El visitante agrega productos al carrito desde el catálogo o la landing (botón **Agregar al carrito**, contador en la barra) y paga en **http://localhost:8082/checkout**.
 
 1. **Carrito** guardado en el navegador; el checkout muestra precios y existencias reales desde la API.
-2. **Datos del comprador** (nombre, correo, teléfono de 10 dígitos), validados en el navegador y en el servidor.
-3. **Pago con PayPal** (API REST v2 · Orders): el servidor crea la orden con los precios de la base de datos (nunca los del navegador), el comprador la aprueba y el servidor la **captura** y verifica estado y monto. Solo entonces registra el pedido (`metodo_pago = paypal`, estado *En proceso*), descuenta el stock, envía el correo con el PDF y anota la operación en la bitácora.
+2. **Cuenta obligatoria para pagar.** Sin sesión, `/checkout` lleva a `/login`; el cliente nuevo se registra en **/registro** (nombre, correo, teléfono y contraseña segura) y vuelve al checkout con su carrito intacto. Las cuentas de cliente tienen el rol **Cliente**: compran y ven «Mi cuenta», pero no entran al panel.
+3. **Datos del comprador**: el correo es siempre el de la cuenta; nombre, teléfono, empresa y ciudad se precargan de compras anteriores.
+4. **Pago con PayPal** (API REST v2 · Orders): el servidor crea la orden con los precios de la base de datos (nunca los del navegador), el comprador la aprueba y el servidor la **captura** y verifica estado y monto. Solo entonces registra el pedido (`metodo_pago = paypal`, estado *En proceso*), descuenta el stock, envía el correo con el comprobante y el PDF del pedido, y anota la operación en la bitácora.
 
-Cada intento queda en la tabla `pagos` (orden, captura, monto, modo y respuesta de PayPal). En el panel, el detalle del pedido muestra la transacción.
+Cada intento queda en la tabla `pagos` (orden, captura, monto, modo, comprador y respuesta de PayPal). Una orden solo la puede cobrar la cuenta que la creó.
+
+### Mi cuenta y comprobante de pago
+
+**http://localhost:8082/mi-cuenta** muestra el historial de compras del cliente; cada una tiene **⬇ Comprobante** (PDF con folio `PAG-000000`, sello PAGADO, IDs de orden y transacción de PayPal, cuenta pagadora, conceptos, IVA y total) y **Ver detalle**. El comprobante solo lo descarga su dueño o el personal con permiso `pedidos.ver` (botón «Comprobante de pago» en el detalle del pedido del panel); a cualquier otra cuenta le responde 404. No es un CFDI.
 
 ### Modos
 
@@ -170,7 +176,7 @@ Para activar el sandbox real:
 3. `docker exec comverza-laravel php artisan config:clear`
 4. Paga con la cuenta **Personal** de *Testing Tools → Sandbox Accounts*.
 
-Pruebas: `tests/Feature/CheckoutPayPalTest.php` (simulación, validaciones, sandbox con respuestas de PayPal simuladas y monto alterado).
+Pruebas: `tests/Feature/CheckoutPayPalTest.php` (login obligatorio, registro, cliente sin acceso al panel, simulación, validaciones, dueño de la orden y del comprobante, sandbox con respuestas de PayPal simuladas y monto alterado).
 
 ---
 

@@ -6,6 +6,7 @@ use App\Mail\ComverzaMail;
 use App\Models\Pago;
 use App\Models\Pedido;
 use App\Models\Producto;
+use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -20,9 +21,17 @@ class CheckoutPayPalTest extends TestCase
 
     protected $seeder = DatabaseSeeder::class;
 
-    private function cliente(): array
+    private function comprador(string $email = 'ana.compras@example.com'): User
     {
-        return ['nombre' => 'Ana López', 'email' => 'ana.compras@example.com', 'telefono' => '5512345678', 'empresa' => '', 'ciudad' => 'CDMX'];
+        $u = User::create(['name' => 'Ana López', 'email' => $email, 'password' => 'Secreta2026!', 'activo' => true]);
+        $u->assignRole(User::ROL_CLIENTE);
+
+        return $u;
+    }
+
+    private function datos(): array
+    {
+        return ['nombre' => 'Ana López', 'telefono' => '5512345678', 'empresa' => '', 'ciudad' => 'CDMX'];
     }
 
     private function producto(): Producto
@@ -30,55 +39,138 @@ class CheckoutPayPalTest extends TestCase
         return Producto::where('activo', true)->where('stock', '>', 5)->first();
     }
 
+    /** Compra completa en modo simulación; devuelve el pedido creado. */
+    private function comprar(User $u, int $cantidad = 2): Pedido
+    {
+        $p = $this->producto();
+        $orden = $this->actingAs($u)->postJson('/checkout/orden', $this->datos() + ['items' => [['producto_id' => $p->id, 'cantidad' => $cantidad]]])
+            ->assertOk()->json();
+        $this->actingAs($u)->postJson('/checkout/capturar', ['orden_id' => $orden['id']])->assertOk();
+
+        return Pago::where('orden_id', $orden['id'])->first()->pedido;
+    }
+
+    // ------------------------------------------------------- Inicio de sesión
+
+    public function test_para_comprar_hay_que_iniciar_sesion(): void
+    {
+        $this->get('/checkout')->assertRedirect('/login');
+        $this->postJson('/checkout/orden', $this->datos())->assertUnauthorized();
+        $this->postJson('/checkout/capturar', ['orden_id' => 'X'])->assertUnauthorized();
+        $this->get('/mi-cuenta')->assertRedirect('/login');
+    }
+
+    public function test_registro_de_cliente_y_regreso_al_checkout(): void
+    {
+        $this->get('/checkout');   // guarda /checkout como destino tras iniciar sesión
+
+        $this->post('/registro', ['name' => 'A1', 'email' => 'admin@comverza.com', 'telefono' => '12', 'password' => 'corta', 'password_confirmation' => 'otra'])
+            ->assertSessionHasErrors(['name', 'email', 'telefono', 'password']);
+
+        $this->post('/registro', [
+            'name' => 'Pedro Gómez', 'email' => 'pedro@example.com', 'telefono' => '5598765432',
+            'password' => 'Segura2026', 'password_confirmation' => 'Segura2026',
+        ])->assertRedirect('/checkout');
+
+        $u = User::where('email', 'pedro@example.com')->first();
+        $this->assertTrue($u->esCliente());
+        $this->assertAuthenticatedAs($u);
+        $this->get('/checkout')->assertOk()->assertSee('pedro@example.com');
+    }
+
+    public function test_cliente_entra_a_mi_cuenta_y_no_al_panel(): void
+    {
+        $this->comprador();
+        $this->post('/login', ['email' => 'ana.compras@example.com', 'password' => 'Secreta2026!'])->assertRedirect('/mi-cuenta');
+        $this->get('/panel')->assertRedirect('/mi-cuenta');
+        $this->get('/panel/perfil')->assertRedirect('/mi-cuenta');
+        $this->get('/login')->assertRedirect('/mi-cuenta');
+    }
+
+    // ------------------------------------------------------- Pago y comprobante
+
     public function test_checkout_en_modo_simulacion_crea_pedido_pagado(): void
     {
         config(['services.paypal.client_id' => null, 'services.paypal.secret' => null]);
         Mail::fake();
+        $u = $this->comprador();
         $p = $this->producto();
         $stock = $p->stock;
 
-        $this->get('/checkout')->assertOk()->assertSee('Modo simulación de PayPal');
+        $this->actingAs($u)->get('/checkout')->assertOk()->assertSee('Modo simulación de PayPal');
 
-        $orden = $this->postJson('/checkout/orden', $this->cliente() + ['items' => [['producto_id' => $p->id, 'cantidad' => 2]]])
+        $orden = $this->actingAs($u)->postJson('/checkout/orden', $this->datos() + ['email' => 'otro@example.com', 'items' => [['producto_id' => $p->id, 'cantidad' => 2]]])
             ->assertOk()->assertJsonPath('modo', 'simulacion')->json();
         $esperado = round(round($p->precio * 2, 2) * 1.16, 2);
         $this->assertEqualsWithDelta($esperado, $orden['total'], 0.01);
 
-        $r = $this->postJson('/checkout/capturar', ['orden_id' => $orden['id']])->assertOk();
+        $r = $this->actingAs($u)->postJson('/checkout/capturar', ['orden_id' => $orden['id']])->assertOk();
 
         $pedido = Pedido::where('metodo_pago', 'paypal')->latest('id')->first();
+        $pago = Pago::where('orden_id', $orden['id'])->first();
         $this->assertSame('en_proceso', $pedido->estado);
+        $this->assertSame('ana.compras@example.com', $pedido->cliente->email);   // el correo es el de la cuenta
+        $this->assertSame($u->id, $pago->user_id);
+        $this->assertSame('completado', $pago->estado);
         $this->assertEqualsWithDelta($esperado, (float) $pedido->total, 0.01);
         $this->assertSame($stock - 2, $p->fresh()->stock);
-        $this->assertSame('completado', Pago::where('orden_id', $orden['id'])->value('estado'));
+        $this->assertSame('5512345678', $u->fresh()->telefono);
         Mail::assertSent(ComverzaMail::class, fn ($m) => $m->hasTo('ana.compras@example.com'));
 
-        // Página de agradecimiento (URL firmada) y reintento idempotente
-        $this->get($r->json('redirect'))->assertOk()->assertSee($pedido->folio);
-        $this->postJson('/checkout/capturar', ['orden_id' => $orden['id']])->assertOk();
+        // Página de la compra y reintento idempotente
+        $this->actingAs($u)->get($r->json('redirect'))->assertOk()->assertSee($pedido->folio)->assertSee('Descargar comprobante');
+        $this->actingAs($u)->postJson('/checkout/capturar', ['orden_id' => $orden['id']])->assertOk();
         $this->assertSame(1, Pedido::where('metodo_pago', 'paypal')->count());
     }
 
-    public function test_checkout_valida_datos_stock_y_sesion(): void
+    public function test_mi_cuenta_y_comprobante_solo_para_su_dueno(): void
     {
         config(['services.paypal.client_id' => null]);
+        Mail::fake();
+        $ana = $this->comprador();
+        $pedido = $this->comprar($ana);
+
+        $this->actingAs($ana)->get('/mi-cuenta')->assertOk()->assertSee($pedido->folio)->assertSee('Comprobante');
+
+        $pdf = $this->actingAs($ana)->get("/mi-cuenta/compras/{$pedido->id}/comprobante")->assertOk();
+        $this->assertStringContainsString('application/pdf', $pdf->headers->get('content-type'));
+        $this->assertStringContainsString("comprobante-{$pedido->folio}.pdf", $pdf->headers->get('content-disposition'));
+
+        // Otro cliente no puede ver ni descargar compras ajenas
+        $otro = $this->comprador('otro@example.com');
+        $this->actingAs($otro)->get("/mi-cuenta/compras/{$pedido->id}/comprobante")->assertNotFound();
+        $this->actingAs($otro)->get("/mi-cuenta/compras/{$pedido->id}")->assertNotFound();
+        $this->actingAs($otro)->get('/mi-cuenta')->assertOk()->assertDontSee($pedido->folio);
+
+        // El personal con permiso de pedidos sí (botón en el panel)
+        $admin = User::where('email', 'admin@comverza.com')->first();
+        $this->actingAs($admin)->get("/panel/pedidos/{$pedido->id}")->assertOk()->assertSee('Comprobante de pago');
+        $this->actingAs($admin)->get("/mi-cuenta/compras/{$pedido->id}/comprobante")->assertOk();
+    }
+
+    public function test_checkout_valida_datos_stock_y_dueno_de_la_orden(): void
+    {
+        config(['services.paypal.client_id' => null]);
+        $u = $this->comprador();
         $p = $this->producto();
 
-        $this->postJson('/checkout/orden', ['nombre' => 'A1', 'email' => 'x', 'telefono' => '123', 'items' => []])
-            ->assertStatus(422)->assertJsonValidationErrors(['nombre', 'email', 'telefono', 'items']);
+        $this->actingAs($u)->postJson('/checkout/orden', ['nombre' => 'A1', 'telefono' => '123', 'items' => []])
+            ->assertStatus(422)->assertJsonValidationErrors(['nombre', 'telefono', 'items']);
 
-        $this->postJson('/checkout/orden', $this->cliente() + ['items' => [['producto_id' => $p->id, 'cantidad' => $p->stock + 1]]])
+        $this->actingAs($u)->postJson('/checkout/orden', $this->datos() + ['items' => [['producto_id' => $p->id, 'cantidad' => $p->stock + 1]]])
             ->assertStatus(422)->assertJsonValidationErrors(['items.0.cantidad']);
 
-        // Una orden de otra sesión no se puede capturar
-        $this->postJson('/checkout/capturar', ['orden_id' => 'SIM-AJENA'])->assertForbidden();
-        $this->get('/checkout/gracias/1')->assertForbidden();   // sin firma
+        // La orden de otra cuenta no se puede capturar
+        $orden = $this->actingAs($u)->postJson('/checkout/orden', $this->datos() + ['items' => [['producto_id' => $p->id, 'cantidad' => 1]]])->json('id');
+        $otro = $this->comprador('otro@example.com');
+        $this->actingAs($otro)->postJson('/checkout/capturar', ['orden_id' => $orden])->assertForbidden();
     }
 
     public function test_checkout_con_paypal_sandbox_real(): void
     {
         config(['services.paypal.client_id' => 'cliente-sandbox', 'services.paypal.secret' => 'secreto', 'services.paypal.mode' => 'sandbox']);
         Mail::fake();
+        $u = $this->comprador();
         $p = $this->producto();
         $total = round(round($p->precio * 1, 2) * 1.16, 2);
 
@@ -95,15 +187,15 @@ class CheckoutPayPalTest extends TestCase
             ], 201),
         ]);
 
-        $this->get('/checkout')->assertOk()->assertSee('client-id=cliente-sandbox', false);
+        $this->actingAs($u)->get('/checkout')->assertOk()->assertSee('client-id=cliente-sandbox', false);
 
-        $this->postJson('/checkout/orden', $this->cliente() + ['items' => [['producto_id' => $p->id, 'cantidad' => 1]]])
+        $this->actingAs($u)->postJson('/checkout/orden', $this->datos() + ['items' => [['producto_id' => $p->id, 'cantidad' => 1]]])
             ->assertOk()->assertJsonPath('id', '5O190127TN364715T')->assertJsonPath('modo', 'sandbox');
 
         Http::assertSent(fn ($req) => str_contains($req->url(), '/v2/checkout/orders') && ! str_contains($req->url(), 'capture')
             && $req['purchase_units'][0]['amount']['value'] === number_format($total, 2, '.', ''));
 
-        $this->postJson('/checkout/capturar', ['orden_id' => '5O190127TN364715T'])->assertOk();
+        $this->actingAs($u)->postJson('/checkout/capturar', ['orden_id' => '5O190127TN364715T'])->assertOk();
 
         $pago = Pago::where('orden_id', '5O190127TN364715T')->first();
         $this->assertSame('completado', $pago->estado);
@@ -115,6 +207,7 @@ class CheckoutPayPalTest extends TestCase
     public function test_captura_con_monto_distinto_no_registra_pedido(): void
     {
         config(['services.paypal.client_id' => 'c', 'services.paypal.secret' => 's', 'services.paypal.mode' => 'sandbox']);
+        $u = $this->comprador();
         $p = $this->producto();
 
         Http::fake([
@@ -126,8 +219,8 @@ class CheckoutPayPalTest extends TestCase
             ], 201),
         ]);
 
-        $this->postJson('/checkout/orden', $this->cliente() + ['items' => [['producto_id' => $p->id, 'cantidad' => 1]]])->assertOk();
-        $this->postJson('/checkout/capturar', ['orden_id' => 'ORDEN-X'])->assertStatus(422);
+        $this->actingAs($u)->postJson('/checkout/orden', $this->datos() + ['items' => [['producto_id' => $p->id, 'cantidad' => 1]]])->assertOk();
+        $this->actingAs($u)->postJson('/checkout/capturar', ['orden_id' => 'ORDEN-X'])->assertStatus(422);
 
         $this->assertSame('fallido', Pago::where('orden_id', 'ORDEN-X')->value('estado'));
         $this->assertSame(0, Pedido::where('metodo_pago', 'paypal')->count());

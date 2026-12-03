@@ -5,6 +5,7 @@
 <x-encabezado eyebrow="Pedido" :titulo="$pedido->folio" :subtitulo="$pedido->cliente->nombre_completo.' · '.$pedido->fecha->format('d/m/Y')">
     <a class="btn btn-outline" href="{{ route('panel.pedidos.index') }}">← Volver</a>
     <a class="btn btn-outline" href="{{ route('panel.pedidos.pdf', $pedido) }}" target="_blank"><i data-lucide="file-text"></i> PDF</a>
+    @if ($pedido->pago)<a class="btn btn-outline" href="{{ route('cuenta.comprobante', $pedido) }}"><i data-lucide="receipt"></i> Comprobante de pago</a>@endif
     <form method="POST" action="{{ route('panel.pedidos.enviar', $pedido) }}" class="js-confirm" data-titulo="¿Enviar el pedido por correo?" data-mensaje="Se enviará el PDF a {{ $pedido->cliente->email }}" data-boton="Sí, enviar">
         @csrf <button class="btn btn-blue"><i data-lucide="send"></i> Enviar al cliente</button>
     </form>

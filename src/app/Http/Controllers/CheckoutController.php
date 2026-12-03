@@ -9,13 +9,13 @@ use App\Models\Pago;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Services\PayPal;
+use App\Support\Comprobante;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -33,12 +33,17 @@ class CheckoutController extends Controller
 {
     public function __construct(private PayPal $paypal) {}
 
-    public function index()
+    public function index(Request $request)
     {
+        $usuario = $request->user();
+
         return view('pages.checkout', [
             'paypalModo' => $this->paypal->modo(),
             'paypalClientId' => $this->paypal->clientId(),
             'moneda' => $this->paypal->moneda(),
+            'usuario' => $usuario,
+            // Datos de compras anteriores para no volver a capturarlos
+            'cliente' => Cliente::where('email', $usuario->email)->first(),
         ]);
     }
 
@@ -48,7 +53,6 @@ class CheckoutController extends Controller
         $request->validate([
             'nombre' => ['required', 'string', 'min:3', 'max:100', 'regex:/^[\pL\s\.]+$/u'],
             'empresa' => ['nullable', 'string', 'max:150'],
-            'email' => ['required', 'email', 'max:150'],
             'telefono' => ['required', 'digits:10'],
             'ciudad' => ['nullable', 'string', 'max:80'],
             'items' => ['required', 'array', 'min:1', 'max:30'],
@@ -60,7 +64,8 @@ class CheckoutController extends Controller
             'items.required' => 'Tu carrito está vacío.',
             'items.*.producto_id.exists' => 'Un producto de tu carrito ya no está disponible.',
         ]);
-        $cliente = $request->only(['nombre', 'empresa', 'email', 'telefono', 'ciudad']);
+        // El correo siempre es el de la cuenta con la que se inició sesión
+        $cliente = $request->only(['nombre', 'empresa', 'telefono', 'ciudad']) + ['email' => $request->user()->email];
 
         [$items, $subtotal, $iva, $total] = $this->calcular($request);
 
@@ -76,6 +81,7 @@ class CheckoutController extends Controller
         }
 
         Pago::create([
+            'user_id' => $request->user()->id,
             'modo' => $this->paypal->modo(),
             'orden_id' => $ordenId,
             'moneda' => $this->paypal->moneda(),
@@ -100,10 +106,13 @@ class CheckoutController extends Controller
         if (! in_array($ordenId, $request->session()->get('checkout.ordenes', []), true)) {
             return response()->json(['message' => 'La orden de pago no corresponde a esta sesión.'], 403);
         }
-        $pago = Pago::where('orden_id', $ordenId)->firstOrFail();
+        $pago = Pago::where('orden_id', $ordenId)->where('user_id', $request->user()->id)->first();
+        if (! $pago) {
+            return response()->json(['message' => 'La orden de pago no corresponde a tu cuenta.'], 403);
+        }
 
         if ($pago->estado === 'completado' && $pago->pedido) {   // doble clic / reintento
-            return response()->json(['redirect' => $this->urlGracias($pago->pedido)]);
+            return response()->json(['redirect' => route('cuenta.pedido', $pago->pedido)]);
         }
         if ($pago->estado !== 'creado') {
             return response()->json(['message' => 'Esta orden de pago ya no es válida. Vuelve a intentarlo.'], 409);
@@ -182,17 +191,16 @@ class CheckoutController extends Controller
         });
 
         Bitacora::registrar('crear', 'pedidos', "Pedido en línea {$pedido->folio} pagado con {$pago->modo_texto} por $".number_format($pedido->total, 2));
-        $this->enviarConfirmacion($pedido, $pago);
+        $this->enviarConfirmacion($pedido, $pago->fresh());
 
-        return response()->json(['redirect' => $this->urlGracias($pedido)]);
-    }
+        // Guarda el teléfono en la cuenta para la próxima compra
+        if (blank($request->user()->telefono)) {
+            $request->user()->forceFill(['telefono' => $pago->cliente['telefono']])->saveQuietly();
+        }
 
-    public function gracias(Pedido $pedido)
-    {
-        $pedido->load('cliente', 'detalles.producto', 'pago');
-        abort_unless($pedido->pago, 404);
+        $request->session()->flash('compra_nueva', true);
 
-        return view('pages.checkout-gracias', compact('pedido'));
+        return response()->json(['redirect' => route('cuenta.pedido', $pedido)]);
     }
 
     // ------------------------------------------------------------------
@@ -241,11 +249,6 @@ class CheckoutController extends Controller
         ];
     }
 
-    private function urlGracias(Pedido $pedido): string
-    {
-        return URL::temporarySignedRoute('checkout.gracias', now()->addDays(7), $pedido);
-    }
-
     private function enviarConfirmacion(Pedido $pedido, Pago $pago): void
     {
         try {
@@ -254,7 +257,7 @@ class CheckoutController extends Controller
             Mail::to($pedido->cliente->email)->send(new ComverzaMail(
                 asunto: "Pago recibido · Pedido {$pedido->folio}",
                 titulo: '¡Gracias por tu compra!',
-                intro: "Hola {$pedido->cliente->nombre}, recibimos tu pago con PayPal. Adjuntamos el detalle de tu pedido en PDF.",
+                intro: "Hola {$pedido->cliente->nombre}, recibimos tu pago con PayPal. Adjuntamos tu comprobante de pago y el detalle del pedido en PDF.",
                 filas: [
                     ['Folio', $pedido->folio],
                     ['Total pagado', '$'.number_format($pedido->total, 2).' '.$pago->moneda],
@@ -262,7 +265,12 @@ class CheckoutController extends Controller
                     ['Transacción', $pago->captura_id],
                     ['Entrega estimada', $pedido->fecha_entrega?->format('d/m/Y') ?? 'Por confirmar'],
                 ],
-                adjuntos: [ComverzaMail::adjunto($pdf, "pedido-{$pedido->folio}.pdf")],
+                botonTexto: 'Ver mis compras',
+                botonUrl: route('cuenta'),
+                adjuntos: [
+                    ComverzaMail::adjunto(Comprobante::pdf($pago)->output(), "comprobante-{$pedido->folio}.pdf"),
+                    ComverzaMail::adjunto($pdf, "pedido-{$pedido->folio}.pdf"),
+                ],
             ));
         } catch (\Throwable $e) {
             Log::error("No se pudo enviar la confirmación del pedido {$pedido->folio}: ".$e->getMessage());

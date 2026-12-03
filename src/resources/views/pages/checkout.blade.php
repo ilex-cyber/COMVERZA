@@ -28,31 +28,30 @@
 
             <div class="co-card" id="coDatosCard">
                 <h2><span class="co-step">2</span>Tus datos</h2>
-                <p class="co-sub">Te enviaremos la confirmación y el PDF del pedido a tu correo.</p>
+                <p class="co-sub">Comprando como <b>{{ $usuario->email }}</b>. Tu comprobante quedará en <a class="co-link" href="{{ route('cuenta') }}">Mi cuenta</a> y te lo enviamos por correo.</p>
                 <form class="co-form" id="coForm" novalidate onsubmit="return false">
                     <div class="co-field">
                         <label for="nombre">Nombre completo</label>
-                        <input id="nombre" name="nombre" autocomplete="name" maxlength="100" required>
+                        <input id="nombre" name="nombre" autocomplete="name" maxlength="100" required value="{{ $cliente->nombre ?? $usuario->name }}">
                         <span class="co-error" data-error-for="nombre"></span>
                     </div>
                     <div class="co-field">
                         <label for="empresa">Empresa <small>(opcional)</small></label>
-                        <input id="empresa" name="empresa" autocomplete="organization" maxlength="150">
+                        <input id="empresa" name="empresa" autocomplete="organization" maxlength="150" value="{{ $cliente->empresa ?? '' }}">
                         <span class="co-error" data-error-for="empresa"></span>
                     </div>
                     <div class="co-field">
-                        <label for="email">Correo electrónico</label>
-                        <input id="email" name="email" type="email" autocomplete="email" maxlength="150" required>
-                        <span class="co-error" data-error-for="email"></span>
+                        <label for="email">Correo electrónico <small>(de tu cuenta)</small></label>
+                        <input id="email" type="email" value="{{ $usuario->email }}" readonly class="co-readonly">
                     </div>
                     <div class="co-field">
                         <label for="telefono">Teléfono <small>(10 dígitos)</small></label>
-                        <input id="telefono" name="telefono" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" required>
+                        <input id="telefono" name="telefono" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" required value="{{ $cliente->telefono ?? $usuario->telefono }}">
                         <span class="co-error" data-error-for="telefono"></span>
                     </div>
                     <div class="co-field full">
                         <label for="ciudad">Ciudad <small>(opcional)</small></label>
-                        <input id="ciudad" name="ciudad" autocomplete="address-level2" maxlength="80">
+                        <input id="ciudad" name="ciudad" autocomplete="address-level2" maxlength="80" value="{{ $cliente->ciudad ?? '' }}">
                         <span class="co-error" data-error-for="ciudad"></span>
                     </div>
                 </form>
@@ -204,7 +203,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // ---------- Validación ----------
     const reglas = {
         nombre: v => /^[\p{L}\s.]{3,100}$/u.test(v.trim()) || 'Escribe tu nombre (solo letras, mínimo 3).',
-        email: v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) || 'Escribe un correo válido.',
         telefono: v => /^\d{10}$/.test(v.trim()) || 'El teléfono debe tener 10 dígitos.',
     };
 
@@ -255,6 +253,10 @@ document.addEventListener('DOMContentLoaded', () => {
             body: JSON.stringify(body),
         });
         const json = await r.json().catch(() => ({}));
+        if (r.status === 401 || r.status === 419) {   // sesión vencida: volver a iniciar sesión
+            location.href = '{{ route('login') }}';
+            throw new Error('sesion');
+        }
         if (!r.ok) {
             if (r.status === 422 && json.errors) mostrarErrores(json.errors);
             else mostrarError(json.message || 'Ocurrió un error inesperado. Intenta de nuevo.');
