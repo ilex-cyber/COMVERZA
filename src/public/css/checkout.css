@@ -69,7 +69,8 @@
 .co-alert--error { background: #fff0ef; color: #b42318; border: 1px solid #ffd2cf; }
 .co-alert code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; font-size: 12px; }
 
-#paypalBotones { min-height: 50px; }
+/* isolation: los iframes de PayPal traen z-index alto; así no tapan la barra fija */
+#paypalBotones { min-height: 50px; position: relative; z-index: 0; isolation: isolate; }
 .co-lock { display: flex; gap: 8px; align-items: center; justify-content: center; color: #8a9bb8; font-size: 12px; margin-top: 12px; }
 
 /* Botón propio del modo simulación (mismos colores que el botón oficial) */

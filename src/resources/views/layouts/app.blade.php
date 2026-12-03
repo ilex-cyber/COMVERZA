@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="{{ asset('css/sections.css') }}">
     <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('css/checkout.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/checkout.css') }}?v=2">
     @yield('styles')
 </head>
 
