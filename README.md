@@ -42,7 +42,7 @@ docker exec comverza-laravel php artisan migrate:fresh --seed   # reiniciar la b
 ```
 
 ```bash
-docker exec comverza-laravel php artisan test                   # 27 pruebas (usan la base comverza_test)
+docker exec comverza-laravel php artisan test                   # 35 pruebas (usan la base comverza_test)
 ```
 
 ---
@@ -135,7 +135,7 @@ PDF (DomPDF): nota de pedido, inventario de productos y reporte ejecutivo de ven
 | Adicional 1 | **spatie/laravel-permission** | RBAC: roles, permisos y middleware |
 | Adicional 2 | **intervention/image** | redimensionar y convertir a WebP las imágenes subidas |
 | Adicional 3 | **phpoffice/phpspreadsheet** | exportar productos, clientes, proveedores y pedidos a Excel |
-| Adicional 4 | **endroid/qr-code** | código QR por producto (etiquetas de almacén) |
+| Adicional 4 | **endroid/qr-code** | QR de autenticidad por producto y hoja de etiquetas en PDF |
 | Adicional 5 | **SweetAlert2** | confirmaciones de eliminación, avisos y formularios emergentes |
 | Adicional 6 | **Swiper** | carrusel de fotos de la landing |
 | Adicional 7 | **Lucide** | íconos del panel |
@@ -177,6 +177,20 @@ Para activar el sandbox real:
 4. Paga con la cuenta **Personal** de *Testing Tools → Sandbox Accounts*.
 
 Pruebas: `tests/Feature/CheckoutPayPalTest.php` (login obligatorio, registro, cliente sin acceso al panel, simulación, validaciones, dueño de la orden y del comprobante, sandbox con respuestas de PayPal simuladas y monto alterado).
+
+---
+
+## 8.1 Verificación de autenticidad con QR
+
+Cada producto tiene un **código único e impredecible** (`CVZ-XXXX-XXXX-XXXX`, 31¹² combinaciones; distinto del SKU) que se genera solo al crearlo.
+
+- **Panel → Productos → detalle**: tarjeta *QR de autenticidad* con el código, número de consultas, **Etiquetas PDF** (hoja carta con 12 etiquetas; `?cantidad=1..60`), QR en SVG, **Probar** y **Regenerar código** (requiere `productos.editar`; invalida las etiquetas impresas si se detectan copias y queda en la bitácora).
+- **Público**: el QR abre **/verificar/{código}** → «Producto auténtico COMVERZA» con foto, nombre, SKU y categoría, o «Código no reconocido» (404) si es falso. También se puede teclear en **/verificar** (acepta minúsculas, espacios o sin guiones). Enlace en el pie de página.
+- **Detección de copias**: cada consulta suma al contador (una sola vez por sesión) y se muestra la fecha de la consulta anterior; si un producto recién comprado ya tenía muchas consultas, la etiqueta podría ser copia.
+- La API pública **no expone** los códigos. Límite de 30 consultas por minuto.
+- **Escanear con el celular**: el QR lleva la dirección con la que abriste el panel. Para que funcione en un teléfono conectado al mismo Wi-Fi, abre el panel con la IP de la PC (p. ej. `http://192.168.x.x:8082`) en lugar de `localhost`. En producción usa el dominio real.
+
+Pruebas: `tests/Feature/AutenticidadTest.php`.
 
 ---
 

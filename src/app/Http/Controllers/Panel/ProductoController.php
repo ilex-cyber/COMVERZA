@@ -9,8 +9,8 @@ use App\Models\Producto;
 use App\Models\ProductoImagen;
 use App\Models\Proveedor;
 use App\Support\Archivos;
-use Endroid\QrCode\Builder\Builder;
-use Endroid\QrCode\Writer\SvgWriter;
+use App\Support\Autenticidad;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Validation\Rule;
@@ -110,13 +110,36 @@ class ProductoController extends Controller implements HasMiddleware
         return back()->with('success', 'Imagen eliminada de la galería.');
     }
 
-    /** Código QR (endroid/qr-code) que apunta a la ficha pública del producto. */
+    /** QR de autenticidad (endroid/qr-code): abre /verificar/{código} del producto. */
     public function qr(Producto $producto)
     {
-        $svg = (new Builder(writer: new SvgWriter, data: route('catalogo').'?producto='.$producto->id, size: 260, margin: 8))
-            ->build()->getString();
+        return response(Autenticidad::qrSvg($producto), 200, [
+            'Content-Type' => 'image/svg+xml',
+            'Cache-Control' => 'private, no-cache',   // cambia si se regenera el código
+        ]);
+    }
 
-        return response($svg, 200, ['Content-Type' => 'image/svg+xml']);
+    /** Hoja de etiquetas en PDF para pegar en el producto (?cantidad=1..60). */
+    public function etiquetas(Request $request, Producto $producto)
+    {
+        $cantidad = max(1, min(60, (int) $request->query('cantidad', 12)));
+        $qr = Autenticidad::qrDataUri($producto);
+
+        return Pdf::loadView('pdf.etiquetas', compact('producto', 'cantidad', 'qr'))
+            ->setPaper('letter')
+            ->download("etiquetas-{$producto->sku}.pdf");
+    }
+
+    /** Invalida las etiquetas impresas (p. ej. si se detectaron copias) y asigna un código nuevo. */
+    public function regenerarCodigo(Producto $producto)
+    {
+        $anterior = $producto->codigo_verificacion;
+        $producto->forceFill([
+            'codigo_verificacion' => Autenticidad::generarCodigo(), 'verificaciones' => 0, 'verificado_en' => null,
+        ])->save();
+        Bitacora::registrar('editar', 'productos', "Nuevo código de autenticidad para {$producto->sku} (antes {$anterior})");
+
+        return back()->with('success', 'Se generó un código nuevo. Las etiquetas anteriores ya no son válidas: imprime las nuevas.');
     }
 
     private function validar(Request $request, ?Producto $p = null): array

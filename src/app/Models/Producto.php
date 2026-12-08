@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Autenticidad;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,6 +17,9 @@ class Producto extends Model
         'stock', 'stock_minimo', 'unidad', 'imagen', 'ficha_tecnica', 'destacado', 'activo',
     ];
 
+    /** El código de autenticidad no se expone en la API pública. */
+    protected $hidden = ['codigo_verificacion', 'verificaciones', 'verificado_en'];
+
     protected $casts = [
         'precio' => 'decimal:2',
         'costo' => 'decimal:2',
@@ -23,10 +27,15 @@ class Producto extends Model
         'stock_minimo' => 'integer',
         'destacado' => 'boolean',
         'activo' => 'boolean',
+        'verificaciones' => 'integer',
+        'verificado_en' => 'datetime',
     ];
 
     protected static function booted(): void
     {
+        static::creating(function (Producto $p) {
+            $p->codigo_verificacion ??= Autenticidad::generarCodigo();
+        });
         static::saving(function (Producto $p) {
             $p->slug = Str::slug($p->nombre.'-'.$p->sku);
         });
@@ -55,6 +64,11 @@ class Producto extends Model
     public function getImagenUrlAttribute(): string
     {
         return $this->imagen ? asset($this->imagen) : asset('images/producto-placeholder.svg');
+    }
+
+    public function getVerificacionUrlAttribute(): string
+    {
+        return Autenticidad::url($this);
     }
 
     public function getStockBajoAttribute(): bool

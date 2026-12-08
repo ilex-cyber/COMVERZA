@@ -8,6 +8,7 @@ use App\Http\Controllers\CuentaController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Panel;
 use App\Http\Controllers\SiteController;
+use App\Http\Controllers\VerificacionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,6 +23,12 @@ Route::get('/catalogo', [SiteController::class, 'catalogo'])->name('catalogo');
 Route::get('/contacto', [SiteController::class, 'contacto'])->name('contacto');
 Route::post('/contacto', [SiteController::class, 'enviarContacto'])
     ->middleware('throttle:5,1')->name('contacto.enviar');
+
+// Verificación de autenticidad: el QR de cada producto abre /verificar/{código}.
+Route::get('/verificar', [VerificacionController::class, 'index'])
+    ->middleware('throttle:30,1')->name('verificar');
+Route::get('/verificar/{codigo}', [VerificacionController::class, 'show'])
+    ->middleware('throttle:30,1')->where('codigo', '[A-Za-z0-9\-]{1,40}')->name('verificar.codigo');
 
 // Pago con PayPal (sandbox) y «Mi cuenta»: requieren iniciar sesión.
 // El carrito vive en el navegador, así que se conserva al iniciar sesión.
@@ -80,6 +87,10 @@ Route::prefix('panel')->name('panel.')->middleware(['auth', 'activo', 'personal'
         ->middleware('permission:productos.editar')->name('productos.imagenes.destroy');
     Route::get('productos/{producto}/qr', [Panel\ProductoController::class, 'qr'])
         ->middleware('permission:productos.ver')->name('productos.qr');
+    Route::get('productos/{producto}/etiquetas', [Panel\ProductoController::class, 'etiquetas'])
+        ->middleware('permission:productos.ver')->name('productos.etiquetas');
+    Route::post('productos/{producto}/regenerar-codigo', [Panel\ProductoController::class, 'regenerarCodigo'])
+        ->middleware('permission:productos.editar')->name('productos.regenerar-codigo');
     Route::resource('pedidos', Panel\PedidoController::class);
     Route::get('pedidos/{pedido}/pdf', [Panel\PedidoController::class, 'pdf'])
         ->middleware('permission:pedidos.ver')->name('pedidos.pdf');

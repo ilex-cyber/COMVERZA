@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="{{ asset('css/sections.css') }}">
     <link rel="stylesheet" href="{{ asset('css/dashboard.css') }}">
     <link rel="stylesheet" href="{{ asset('css/landing.css') }}?v=3">
-    <link rel="stylesheet" href="{{ asset('css/checkout.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('css/checkout.css') }}?v=4">
     @yield('styles')
 </head>
 
@@ -76,6 +76,7 @@
                 <a href="{{ route('home') }}#nosotros">Nosotros</a>
                 <a href="{{ route('servicios') }}">Servicios</a>
                 <a href="{{ route('catalogo') }}">Catálogo</a>
+                <a href="{{ route('verificar') }}">Verificar autenticidad</a>
             </div>
             <div class="footer-column">
                 <h4>Plataforma</h4>
