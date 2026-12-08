@@ -23,7 +23,7 @@
                     <div class="nombre">{{ \Illuminate\Support\Str::limit($producto->nombre, 48) }} · {{ $producto->sku }}</div>
                     <img class="qr" src="{{ $qr }}" alt="QR">
                     <div class="codigo">{{ $producto->codigo_verificacion }}</div>
-                    <div class="ayuda">Escanea o ingresa el código en<br>{{ preg_replace('#^https?://#', '', route('verificar')) }}</div>
+                    <div class="ayuda">Escanea o ingresa el código en<br>{{ preg_replace('#^https?://#', '', \App\Support\Autenticidad::base()) }}</div>
                 </td>
             @endforeach
             @for ($v = $fila->count(); $v < 3; $v++)<td></td>@endfor

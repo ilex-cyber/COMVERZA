@@ -41,6 +41,15 @@ return [
         'currency' => env('PAYPAL_CURRENCY', 'MXN'),
     ],
 
+    /*
+    | Dirección que llevan los QR de autenticidad. Si se deja vacía se usa la
+    | dirección con la que se abrió el panel. Para escanear con el celular en
+    | la misma red Wi-Fi usa la IP de la PC, p. ej. http://192.168.1.20:8082
+    */
+    'verificacion' => [
+        'url' => env('VERIFICACION_URL'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

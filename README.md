@@ -42,7 +42,7 @@ docker exec comverza-laravel php artisan migrate:fresh --seed   # reiniciar la b
 ```
 
 ```bash
-docker exec comverza-laravel php artisan test                   # 35 pruebas (usan la base comverza_test)
+docker exec comverza-laravel php artisan test                   # 36 pruebas (usan la base comverza_test)
 ```
 
 ---
@@ -188,7 +188,7 @@ Cada producto tiene un **código único e impredecible** (`CVZ-XXXX-XXXX-XXXX`, 
 - **Público**: el QR abre **/verificar/{código}** → «Producto auténtico COMVERZA» con foto, nombre, SKU y categoría, o «Código no reconocido» (404) si es falso. También se puede teclear en **/verificar** (acepta minúsculas, espacios o sin guiones). Enlace en el pie de página.
 - **Detección de copias**: cada consulta suma al contador (una sola vez por sesión) y se muestra la fecha de la consulta anterior; si un producto recién comprado ya tenía muchas consultas, la etiqueta podría ser copia.
 - La API pública **no expone** los códigos. Límite de 30 consultas por minuto.
-- **Escanear con el celular**: el QR lleva la dirección con la que abriste el panel. Para que funcione en un teléfono conectado al mismo Wi-Fi, abre el panel con la IP de la PC (p. ej. `http://192.168.x.x:8082`) en lugar de `localhost`. En producción usa el dominio real.
+- **Escanear con el celular**: el QR lleva la dirección de `VERIFICACION_URL` en `src/.env` (si está vacía, la dirección con la que abriste el panel). Pon ahí la IP de la PC en tu Wi-Fi, p. ej. `VERIFICACION_URL=http://192.168.1.20:8082`, ejecuta `docker exec comverza-laravel php artisan config:clear` y permite el puerto 8082 en el Firewall de Windows (regla de entrada TCP, «subred local»). El celular debe estar en la misma red, y las redes de invitados que aíslan dispositivos lo bloquean. En producción usa el dominio real.
 
 Pruebas: `tests/Feature/AutenticidadTest.php`.
 

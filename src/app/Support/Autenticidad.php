@@ -56,9 +56,17 @@ class Autenticidad
         return preg_match(self::PATRON, $codigo) ? $codigo : null;
     }
 
+    /** Página pública /verificar, con la dirección configurada en VERIFICACION_URL si existe. */
+    public static function base(): string
+    {
+        $raiz = rtrim((string) config('services.verificacion.url'), '/');
+
+        return $raiz !== '' ? $raiz.'/verificar' : route('verificar');
+    }
+
     public static function url(Producto $producto): string
     {
-        return route('verificar.codigo', $producto->codigo_verificacion);
+        return self::base().'/'.$producto->codigo_verificacion;
     }
 
     public static function qrSvg(Producto $producto, int $tamano = 260): string

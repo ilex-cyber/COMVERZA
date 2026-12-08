@@ -78,6 +78,17 @@ class AutenticidadTest extends TestCase
         $this->get("/verificar/{$p->codigo_verificacion}")->assertOk()->assertSee('Producto descontinuado');
     }
 
+    public function test_el_qr_usa_la_direccion_configurada_para_el_celular(): void
+    {
+        $p = Producto::first();
+
+        config(['services.verificacion.url' => null]);
+        $this->assertSame(url("/verificar/{$p->codigo_verificacion}"), Autenticidad::url($p));
+
+        config(['services.verificacion.url' => 'http://192.168.1.20:8082/']);
+        $this->assertSame("http://192.168.1.20:8082/verificar/{$p->codigo_verificacion}", Autenticidad::url($p));
+    }
+
     public function test_la_api_publica_no_expone_los_codigos(): void
     {
         $codigo = Producto::first()->codigo_verificacion;
